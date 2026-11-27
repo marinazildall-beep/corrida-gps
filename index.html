@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b0d10">
+<title>Corrida GPS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--acc:#ff4d1f;--ok:#45cf9f;--warn:#ffb020;--num:"Barlow Condensed","Arial Narrow",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#0b0d10;color:#f4f5f7;font:16px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
+button,a.btn{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.app{min-height:100%;display:flex;flex-direction:column;padding:calc(14px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));position:relative;max-width:640px;margin:0 auto}
+.zb{position:fixed;inset:0;opacity:.26;pointer-events:none;transition:background .4s}
+.app>*{position:relative}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;color:#c9ced6}
+.gps{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.gps i{width:9px;height:9px;border-radius:50%;background:#777;display:inline-block}
+.gps.good i{background:var(--ok)}.gps.mid i{background:var(--warn)}.gps.bad i{background:#ff5a5a}
+h1{font:700 40px/1.05 var(--num);margin:14px 0 4px;text-wrap:balance}
+.mute{color:#a9b0bb}.small{font-size:14px}
+.btn{display:flex;align-items:center;justify-content:center;min-height:60px;border-radius:14px;border:0;background:rgba(255,255,255,.12);font-weight:700;font-size:18px;text-decoration:none;cursor:pointer;padding:0 14px}
+.btn.pri{background:var(--acc);color:#fff}.btn.sm{min-height:44px;font-size:15px}
+.btn:disabled{opacity:.4}
+.ctl{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.mid{flex:1;display:flex;flex-direction:column;justify-content:center;text-align:center;gap:4px;padding:8px 0}
+.zone{display:inline-flex;align-self:center;padding:4px 12px;border-radius:99px;font-weight:700;font-size:15px;color:#0b0d10}
+.stepn{font:700 clamp(28px,8vw,44px)/1.05 var(--num)}
+.big{font:700 clamp(84px,28vw,170px)/.9 var(--num);font-variant-numeric:tabular-nums}
+.bigu{font:600 22px/1 var(--num);color:#c9ced6}
+.pace{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.pace div{background:rgba(255,255,255,.08);border-radius:12px;padding:10px}
+.pace b{display:block;font:700 40px/1 var(--num);font-variant-numeric:tabular-nums}
+.pace span{font-size:13px;color:#c9ced6}
+.fb{font:700 22px/1.1 var(--num);min-height:26px}
+.fb.slow{color:var(--warn)}.fb.fast{color:#7cc4ff}.fb.ok{color:var(--ok)}
+.bar{height:8px;background:rgba(255,255,255,.15);border-radius:99px;overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;background:var(--acc)}
+.nx{background:rgba(255,255,255,.08);border-radius:12px;padding:10px 12px;font-size:14px;text-align:left;margin-top:10px}
+table{width:100%;border-collapse:collapse;font-size:14px;margin:10px 0}td,th{padding:7px 4px;border-bottom:1px solid rgba(255,255,255,.12);text-align:left}
+th{font-size:12px;color:#a9b0bb}td.r,th.r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.zc{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.stats div{background:rgba(255,255,255,.08);border-radius:12px;padding:10px}
+.stats b{display:block;font:700 30px/1 var(--num)}.stats span{font-size:13px;color:#c9ced6}
+.note{background:rgba(255,77,31,.15);border-radius:12px;padding:12px;font-size:14px;margin:10px 0}
+.opts{display:grid;gap:10px;margin:12px 0}.opts label{display:flex;gap:10px;align-items:center;font-size:15px}.opts input{width:22px;height:22px}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:18px;z-index:9}
+.sheet{background:#161a21;border-radius:18px;padding:18px;max-width:420px;width:100%}
+.hide{display:none!important}
+textarea{width:100%;min-height:120px;background:#0b0d10;color:#ddd;border:1px solid #333;border-radius:10px;font:12px/1.4 ui-monospace,monospace}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="zb" id="zb"></div>
+<div class="app" id="app"></div>
+<div id="layer"></div>
+<script>
+{
+const APP_URL='https://claude.ai/artifact/Q5Yw3fW2j9Bc53CcDTBR5j';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const fmtT=s=>{s=Math.max(0,Math.round(s||0));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?h+':'+pad(m)+':'+pad(x):m+':'+pad(x)};
+const kmf=m=>(Math.round((m||0)/10)/100).toFixed(2).replace('.',',');
+const isoOf=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const hav=(a,b)=>{const R=6371e3,r=Math.PI/180,dl=(b[0]-a[0])*r,dn=(b[1]-a[1])*r,x=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
+const OPT={voice:true,beep:true,paceAlert:true};try{Object.assign(OPT,JSON.parse(localStorage.getItem('gps:opt')||'{}'))}catch(e){}
+const saveOpt=()=>{try{localStorage.setItem('gps:opt',JSON.stringify(OPT))}catch(e){}};
+
+/* ---- treino recebido do app ---- */
+function readPlan(){const h=location.hash||'';const m=h.match(/[#&]d=([A-Za-z0-9_-]+)/);if(!m)return null;
+ try{const b=m[1].replace(/-/g,'+').replace(/_/g,'/');const json=decodeURIComponent(escape(atob(b+'==='.slice((b.length+3)%4))));const p=JSON.parse(json);
+  if(!p||!Array.isArray(p.steps)||!p.steps.length)return null;
+  p.steps=p.steps.slice(0,200).map(s=>({label:String(s.label||'Etapa').slice(0,60),zone:String(s.zone||'z2'),zname:String(s.zname||''),c:/^#[0-9a-fA-F]{6}$/.test(s.c)?s.c:'#888888',mode:s.mode==='dist'?'dist':'time',val:Math.max(1,+s.val||60),lo:+s.lo||0,hi:+s.hi||0}));
+  p.name=String(p.name||'Treino').slice(0,60);try{localStorage.setItem('gps:lastplan',JSON.stringify(p))}catch(e){}return p}catch(e){return null}}
+let PLAN=readPlan();
+if(!PLAN){try{const l=JSON.parse(localStorage.getItem('gps:lastplan'));if(l&&l.steps)PLAN=Object.assign(l,{reused:true})}catch(e){}}
+const FREE={name:'Corrida livre',tid:'',kind:'livre',steps:[{label:'Corrida livre',zone:'z2',zname:'',c:'#1fae8f',mode:'time',val:6*3600,lo:0,hi:0}],free:true};
+
+/* ---- áudio, voz, tela ---- */
+let AC=null;
+function beep(f=880,d=.15,when=0){if(!OPT.beep)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+when;o.frequency.value=f;o.connect(g);g.connect(AC.destination);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.6,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.start(t);o.stop(t+d+.03)}catch(e){}}
+function speak(t){if(!OPT.voice)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';u.rate=1.05;speechSynthesis.speak(u)}catch(e){}}
+function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
+const sayDur=s=>{const m=Math.floor(s/60),x=Math.round(s%60);return(m?m+(m===1?' minuto':' minutos'):'')+(m&&x?' e ':'')+(x?x+' segundos':'')};
+const sayPace=p=>{p=Math.round(p);return Math.floor(p/60)+' e '+(p%60)};
+let WL=null;async function wake(){try{if(navigator.wakeLock&&!WL){WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',()=>{WL=null})}}catch(e){WL=null}}
+
+/* ---- GPS ---- */
+const G={watch:null,acc:null,last:null,lastFix:null,err:null};
+function startGPS(){if(!navigator.geolocation){G.err='Este navegador não tem GPS.';drawGps();return}
+ if(G.watch!=null)return;G.watch=navigator.geolocation.watchPosition(onFix,e=>{G.err=e.code===1?'Permissão de localização negada. Libere a localização para este site nas configurações do navegador.':'Sem sinal de GPS ainda. Vá para um lugar aberto.';drawGps()},{enableHighAccuracy:true,maximumAge:0,timeout:30000})}
+function stopGPS(){if(G.watch!=null)navigator.geolocation.clearWatch(G.watch);G.watch=null}
+function drawGps(){const el=$('#gps');if(!el)return;const a=G.acc;el.className='gps '+(a==null?'':a<=12?'good':a<=30?'mid':'bad');el.lastChild.textContent=G.err&&a==null?'sem GPS':a==null?'procurando GPS…':'GPS ±'+Math.round(a)+' m';
+ const e2=$('#gps-msg');if(e2)e2.textContent=G.err&&a==null?G.err:a==null?'Procurando sinal… fique em lugar aberto.':a<=30?'Sinal bom. Pode começar.':'Sinal fraco (±'+Math.round(a)+' m). Espere alguns segundos.';
+ const sb=$('#start');if(sb)sb.textContent=a!=null&&a<=30?'Iniciar':'Iniciar mesmo assim'}
+function onFix(p){G.err=null;G.acc=p.coords.accuracy;const pt=[p.coords.latitude,p.coords.longitude],t=Date.now();G.lastFix=t;drawGps();
+ if(!R||!R.since||R.done)return;if(p.coords.accuracy>35)return;
+ if(!G.last){G.last={pt,t};return}
+ const d=hav(G.last.pt,pt),dt=(t-G.last.t)/1000;if(dt<=0)return;
+ if(d/dt>9){G.last={pt,t};return}
+ if(d<Math.max(3,p.coords.accuracy*.5))return;
+ G.last={pt,t};addDist(d,pt)}
+
+/* ---- motor do treino ---- */
+let R=null,TICK=null;
+const el=()=>R.acc+(R.since?Date.now()-R.since:0);
+function newRun(plan){R={plan,steps:plan.steps,i:0,acc:0,since:null,sd:0,td:0,log:[],pts:[],splits:[],hist:[],started:null,lastAlert:0,warn100:false,pip:null,prevSd:0,prevT:0,done:false}}
+function addDist(d,pt){const e=el();R.prevSd=R.sd;R.prevT=e;R.sd+=d;R.td+=d;R.pts.push([Math.round(pt[0]*1e5)/1e5,Math.round(pt[1]*1e5)/1e5]);
+ const tot=totalEl();R.hist.push({t:tot,d:R.td});while(R.hist.length>2&&tot-R.hist[0].t>25)R.hist.shift();
+ const k=R.splits.length+1;if(R.td>=k*1000)R.splits.push(Math.round(tot-R.splits.reduce((a,b)=>a+b,0)));
+ const s=R.steps[R.i];if(s.mode==='dist'){if(!R.warn100&&s.val>=300&&s.val-R.sd<=100&&s.val-R.sd>0){R.warn100=true;speak('Faltam 100 metros');beep(784,.12)}
+  if(R.sd>=s.val){const f=(s.val-R.prevSd)/Math.max(.01,R.sd-R.prevSd),tc=R.prevT+f*(e-R.prevT);advance(e-tc,R.sd-s.val)}}
+ draw()}
+const totalEl=()=>(R.log.reduce((a,s)=>a+s.actualSec,0)*1000+el())/1000;
+function curPace(){if(R.hist.length<2)return null;const a=R.hist[0],b=R.hist[R.hist.length-1];const dd=b.d-a.d,dt=b.t-a.t;if(dd<15||dt<5)return null;return dt/(dd/1000)}
+function advance(overMs,overDist){const s=R.steps[R.i];R.log.push({label:s.label,zone:s.zone,mode:s.mode,val:s.val,actualSec:Math.round((el()-overMs)/100)/10,distM:Math.round(R.sd-overDist)});
+ R.i++;R.warn100=false;R.pip=null;R.lastAlert=Date.now();if(R.i>=R.steps.length){finish();return false}
+ R.acc=overMs;if(R.since)R.since=Date.now();R.sd=overDist;R.prevSd=overDist;R.prevT=overMs;R.hist=R.hist.slice(-1);build();announce();return true}
+function announce(){const s=R.steps[R.i];beep(988,.18);beep(1319,.28,.2);buzz([300,100,300]);
+ speak(s.label.replace(' · ',', ').replace('/',' de ')+'. '+(s.zname?s.zname+'. ':'')+(s.mode==='time'?sayDur(s.val):s.val+' metros')+(s.lo?'. Ritmo '+sayPace((s.lo+s.hi)/2)+' por quilômetro.':'.'))}
+function tick(){if(!R||R.done||!R.since)return;let g=0;
+ while(g++<50){const s=R.steps[R.i];if(s.mode==='time'&&el()>=s.val*1000){if(!advance(el()-s.val*1000,0))return;continue}break}
+ const s=R.steps[R.i],e=el()/1000;
+ if(s.mode==='time'){const left=s.val-e;if(left<=3.2&&left>0){const p=Math.ceil(left);if(p!==R.pip){R.pip=p;beep(660,.1)}}}
+ if(OPT.paceAlert&&s.lo&&Date.now()-R.lastAlert>25000&&e>20){const cp=curPace();if(cp){R.lastAlert=Date.now();if(cp<s.lo*.97){speak('Mais devagar. Ritmo '+sayPace(cp));buzz(120)}else if(cp>s.hi*1.03){speak('Acelere. Ritmo '+sayPace(cp));buzz([120,80,120])}}}
+ if(G.lastFix&&Date.now()-G.lastFix>15000){G.acc=null;drawGps()}
+ draw()}
+
+/* ---- telas ---- */
+function home(){const p=PLAN;$('#zb').style.background='transparent';
+ $('#app').innerHTML=`<div class="top"><a href="${APP_URL}" style="color:inherit">← App</a><span class="gps" id="gps"><i></i><span></span></span></div>
+ ${p?`<h1>${esc(p.name)}</h1>${p.reused?'<p class="small mute">Último treino enviado pelo app. Para outro treino, abra pelo app.</p>':''}
+ <table><thead><tr><th>Etapa</th><th class="r">Volume</th><th class="r">Ritmo /km</th></tr></thead><tbody>${p.steps.map(s=>`<tr><td><span class="zc" style="background:${s.c}"></span>${esc(s.label)}</td><td class="r">${s.mode==='time'?fmtT(s.val):s.val+' m'}</td><td class="r">${s.lo?fmtT(s.lo)+'–'+fmtT(s.hi):'—'}</td></tr>`).join('')}</tbody></table>`
+ :`<h1>Corrida GPS</h1><p class="mute">Abra um treino pelo app (botão "Correr com GPS") para ele aparecer aqui com as etapas e os ritmos. Ou faça uma corrida livre.</p>`}
+ <div class="note" id="gps-msg">Toque em Ativar GPS e permita a localização.</div>
+ <div class="opts"><label><input type="checkbox" data-o="voice" ${OPT.voice?'checked':''}>Voz anunciando etapas e ritmo</label><label><input type="checkbox" data-o="beep" ${OPT.beep?'checked':''}>Bipes</label><label><input type="checkbox" data-o="paceAlert" ${OPT.paceAlert?'checked':''}>Avisar se eu sair do ritmo</label></div>
+ <p class="small mute">Mantenha a tela ligada e esta página aberta durante o treino: com a tela bloqueada o navegador para o GPS. Aumente o volume.</p>
+ <div class="ctl">${p?'<button class="btn" data-a="free">Corrida livre</button>':'<span></span>'}<button class="btn pri" id="start" data-a="start">Ativar GPS</button></div>
+ ${lastResultBtn()}`;drawGps()}
+function lastResultBtn(){let l=null;try{l=JSON.parse(localStorage.getItem('gps:last'))}catch(e){}return l?`<button class="btn sm" data-a="last" style="margin-top:10px;width:100%;background:transparent;border:1px solid rgba(255,255,255,.2)">Ver última corrida salva (${esc(l.date)})</button>`:''}
+function build(){const s=R.steps[R.i],nx=R.steps[R.i+1];$('#zb').style.background=s.c;
+ $('#app').innerHTML=`<div class="top"><span>${esc(R.plan.name)} · <span id="t-tot">0:00</span> · <span id="t-km">0,00</span> km</span><span class="gps" id="gps"><i></i><span></span></span></div>
+ <div class="bar"><i style="width:${R.i/R.steps.length*100}%"></i></div>
+ <div class="mid">${s.zname?`<span class="zone" style="background:${s.c}">${esc(s.zname)}</span>`:''}<div class="stepn">${esc(s.label)}</div>
+ <div class="big" id="big">0:00</div><div class="bigu" id="bigu"></div>
+ <div class="fb" id="fb"></div>
+ <div class="pace"><div><b id="p-now">—</b><span>ritmo agora /km</span></div><div><b id="p-step">—</b><span>${s.lo?'alvo '+fmtT(s.lo)+'–'+fmtT(s.hi):'média da etapa'}</span></div></div>
+ <div class="small mute" style="margin-top:6px" id="sub"></div>
+ ${nx?`<div class="nx">Depois: <b>${esc(nx.label)}</b> · ${nx.mode==='time'?fmtT(nx.val):nx.val+' m'}${nx.zname?' · '+esc(nx.zname):''}</div>`:'<div class="nx">Última etapa!</div>'}</div>
+ <div class="ctl"><button class="btn" data-a="pause" id="pause">${R.since?'Pausar':'Retomar'}</button><button class="btn" data-a="skip">Pular etapa</button></div>
+ <button class="btn sm" data-a="end" style="margin-top:10px;background:transparent">Encerrar treino</button>`;drawGps();draw()}
+function draw(){if(!R||R.done||!$('#big'))return;const s=R.steps[R.i],e=el()/1000;
+ $('#t-tot').textContent=fmtT(totalEl());$('#t-km').textContent=kmf(R.td);
+ if(s.mode==='time'){$('#big').textContent=fmtT(Math.ceil(s.val-e));$('#bigu').textContent='restante · '+Math.round(R.sd)+' m feitos'}
+ else{$('#big').textContent=Math.max(0,Math.ceil(s.val-R.sd));$('#bigu').textContent='metros restantes · '+fmtT(e)}
+ const cp=curPace(),sp=R.sd>30?e/(R.sd/1000):null;$('#p-now').textContent=cp?fmtT(cp):'—';$('#p-step').textContent=sp?fmtT(sp):'—';
+ const fb=$('#fb');if(!R.since){fb.className='fb';fb.textContent='PAUSADO'}else if(cp&&s.lo){if(cp<s.lo*.97){fb.className='fb fast';fb.textContent='Rápido demais'}else if(cp>s.hi*1.03){fb.className='fb slow';fb.textContent='Acelere'}else{fb.className='fb ok';fb.textContent='No ritmo'}}else{fb.className='fb';fb.textContent=''}
+ $('#sub').textContent=document.visibilityState==='visible'?'':'Tela apagada: GPS pode parar'}
+function start(plan){newRun(plan);startGPS();wake();beep(1,.01);R.started=Date.now();R.since=Date.now();G.last=null;build();announce();clearInterval(TICK);TICK=setInterval(tick,250)}
+function finish(){R.done=true;clearInterval(TICK);TICK=null;try{WL&&WL.release()}catch(e){}WL=null;stopGPS();speak('Treino concluído. Bom trabalho!');beep(988,.2);beep(1319,.2,.22);beep(1568,.35,.44);
+ const step=Math.max(1,Math.ceil(R.pts.length/400));const d=new Date(R.started);
+ const res={app:'treino-gps',v:1,id:String(R.started),tid:R.plan.tid||'',tname:R.plan.name,kind:R.plan.kind||'livre',date:isoOf(d),startedAt:R.started,
+  totalSec:Math.round(R.log.reduce((a,s)=>a+s.actualSec,0)),distM:Math.round(R.log.reduce((a,s)=>a+s.distM,0)),splits:R.splits,
+  steps:R.plan.free?[]:R.log,points:R.pts.filter((_,i)=>i%step===0)};
+ try{localStorage.setItem('gps:last',JSON.stringify(res))}catch(e){}R=null;result(res)}
+function result(res){$('#zb').style.background='transparent';const pace=res.distM?res.totalSec/(res.distM/1000):0;
+ $('#app').innerHTML=`<div class="top"><a href="${APP_URL}" style="color:inherit">← App</a><span>${esc(res.date)}</span></div><h1>${esc(res.tname)}</h1>
+ <div class="stats"><div><b>${fmtT(res.totalSec)}</b><span>tempo</span></div><div><b>${kmf(res.distM)}</b><span>km</span></div><div><b>${pace?fmtT(pace):'—'}</b><span>ritmo /km</span></div></div>
+ ${res.steps.length?`<table><thead><tr><th>Etapa</th><th class="r">Tempo</th><th class="r">Dist.</th><th class="r">Ritmo</th></tr></thead><tbody>${res.steps.map(s=>`<tr><td>${esc(s.label)}</td><td class="r">${fmtT(s.actualSec)}</td><td class="r">${s.distM} m</td><td class="r">${s.distM>20?fmtT(s.actualSec/(s.distM/1000)):'—'}</td></tr>`).join('')}</tbody></table>`:''}
+ ${res.splits.length?`<p class="small mute">Parciais: ${res.splits.map((s,i)=>'km '+(i+1)+' '+fmtT(s)).join(' · ')}</p>`:''}
+ <div class="note"><b>Envie para o app:</b> toque em Salvar arquivo, abra o app e use "Importar arquivo (GPS/GPX)" na aba Corrida. Se o arquivo não baixar, use Copiar e cole no app.</div>
+ <div class="ctl"><button class="btn pri" data-a="dl">Salvar arquivo</button><button class="btn" data-a="copy">Copiar</button></div>
+ <a class="btn sm" href="${APP_URL}" style="margin-top:10px">Abrir o app</a>
+ <button class="btn sm" data-a="home" style="margin-top:10px;background:transparent">Nova corrida</button>`;
+ $('#app').dataset.res=JSON.stringify(res)}
+function dialog(html){const d=document.createElement('div');d.className='ov';d.innerHTML='<div class="sheet">'+html+'</div>';$('#layer').appendChild(d);return d}
+document.addEventListener('change',e=>{const k=e.target.dataset.o;if(k){OPT[k]=e.target.checked;saveOpt()}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
+ if(a==='start'){if(G.watch==null){startGPS();beep(1,.01);b.textContent=G.acc!=null&&G.acc<=30?'Iniciar':'Iniciar mesmo assim';if(G.acc==null)return}start(PLAN||FREE)}
+ if(a==='free'){startGPS();start(FREE)}
+ if(a==='pause'&&R){if(R.since){R.acc=el();R.since=null;speak('Pausado')}else{R.since=Date.now();G.last=null;speak('Retomando')}build()}
+ if(a==='skip'&&R)advance(0,0);
+ if(a==='end'&&R){const run=!!R.since;if(run){R.acc=el();R.since=null}const d=dialog('<h2 style="margin:0 0 8px">Encerrar treino?</h2><p class="mute">O que você correu até agora fica salvo.</p><div class="ctl"><button class="btn" id="no">Continuar</button><button class="btn pri" id="ok">Encerrar</button></div>');
+  d.querySelector('#no').onclick=()=>{d.remove();if(run&&R){R.since=Date.now();G.last=null}build()};
+  d.querySelector('#ok').onclick=()=>{d.remove();if(el()>3000){const s=R.steps[R.i];R.log.push({label:s.label,zone:s.zone,mode:s.mode,val:s.val,actualSec:Math.round(el()/100)/10,distM:Math.round(R.sd),partial:true})}if(R.log.length)finish();else{R=null;stopGPS();home()}}}
+ if(a==='dl'){const txt=$('#app').dataset.res,res=JSON.parse(txt);try{const u=URL.createObjectURL(new Blob([txt],{type:'application/json'}));const l=document.createElement('a');l.href=u;l.download='corrida-'+res.date+'-'+String(res.startedAt).slice(-5)+'.json';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}catch(err){a2copy(txt)}}
+ if(a==='copy')a2copy($('#app').dataset.res);
+ if(a==='home'){location.hash='';PLAN=null;home()}
+ if(a==='last'){try{result(JSON.parse(localStorage.getItem('gps:last')))}catch(err){}}});
+function a2copy(txt){const ok=()=>{const d=dialog('<p>Copiado! No app, toque em "Colar corrida do GPS" na aba Corrida.</p><button class="btn pri" style="width:100%">Ok</button>');d.querySelector('button').onclick=()=>d.remove()};
+ try{navigator.clipboard.writeText(txt).then(ok,()=>show(txt))}catch(e){show(txt)}}
+function show(txt){const d=dialog('<p>Selecione e copie:</p><textarea readonly></textarea><button class="btn pri" style="width:100%;margin-top:10px">Fechar</button>');const t=d.querySelector('textarea');t.value=txt;t.select();d.querySelector('button').onclick=()=>d.remove()}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&R&&!R.done){wake();tick()}});
+window.addEventListener('beforeunload',e=>{if(R&&!R.done){e.preventDefault();e.returnValue=''}});
+home();
+}
+</script>
+</body>
+</html>
